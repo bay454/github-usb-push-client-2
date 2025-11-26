@@ -6,6 +6,7 @@ trigger:
 pool:
   vmImage: 'ubuntu-latest'
 
+
 variables:
   # ACR
   ACR_LOGIN_SERVER: 'signalclient.azurecr.io'      # <--- değiştir
