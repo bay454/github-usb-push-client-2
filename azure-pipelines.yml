@@ -10,7 +10,7 @@ variables:
   # ACR
   ACR_LOGIN_SERVER: 'signalclient.azurecr.io'      # <--- değiştir
   IMAGE_REPOSITORY: 'sensors-image-repo'
-  IMAGE_TAG: '$(Build.BuildId)'
+  IMAGE_TAG: 'latest'
 
   # Azure Web App
   WEBAPP_NAME: 'signal-proxy-webapp'               # <--- değiştir
