@@ -72,7 +72,7 @@
   </style>
 </head>
 <body>
-  <h1>USB Pusher WebSocket Client V3</h1>
+  <h1>USB Pusher WebSocket Client V3-farm1</h1>
 
   <div class="controls">
     <label for="wsUrl">WebSocket URL:</label>
@@ -95,8 +95,8 @@
     // Varsayılan: backend docker-compose ile 8080'e publish edilmiş olsun
     const defaultWsUrl =
       window.location.protocol === 'https:'
-        ? 'wss://localhost:8080'
-        : 'ws://localhost:8080';
+        ? 'wss://farm.moodsmanager.com'
+        : 'ws://farm.moodsmanager.com';
 
     wsUrlInput.value = defaultWsUrl;
 
