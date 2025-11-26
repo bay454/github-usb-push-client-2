@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <title>USB Pusher WebSocket Client</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 0;
+      padding: 16px;
+      background-color: #111;
+      color: #eee;
+    }
+    h1 {
+      margin-top: 0;
+    }
+    .controls {
+      margin-bottom: 12px;
+    }
+    label {
+      display: inline-block;
+      margin-right: 8px;
+    }
+    input[type="text"] {
+      width: 320px;
+      padding: 4px 6px;
+      border-radius: 3px;
+      border: 1px solid #555;
+      background: #222;
+      color: #eee;
+    }
+    button {
+      padding: 6px 10px;
+      margin-left: 4px;
+      border-radius: 3px;
+      border: 1px solid #555;
+      background: #333;
+      color: #eee;
+      cursor: pointer;
+    }
+    button:hover {
+      background: #444;
+    }
+    #status {
+      margin-top: 6px;
+      font-size: 0.9rem;
+    }
+    #log {
+      margin-top: 12px;
+      padding: 8px;
+      background: #000;
+      border-radius: 4px;
+      max-height: 500px;
+      overflow-y: auto;
+      font-family: Consolas, monospace;
+      font-size: 0.85rem;
+      border: 1px solid #333;
+    }
+    .log-line {
+      margin: 2px 0;
+      white-space: pre;
+    }
+    .log-line.system {
+      color: #9acd32;
+    }
+    .log-line.packet {
+      color: #00bfff;
+    }
+    .log-line.error {
+      color: #ff6347;
+    }
+  </style>
+</head>
+<body>
+  <h1>USB Pusher WebSocket Client</h1>
+
+  <div class="controls">
+    <label for="wsUrl">WebSocket URL:</label>
+    <input id="wsUrl" type="text" />
+    <button id="connectBtn">Connect</button>
+    <button id="disconnectBtn" disabled>Disconnect</button>
+  </div>
+
+  <div id="status">Durum: Disconnected</div>
+
+  <div id="log"></div>
+
+  <script>
+    const statusEl = document.getElementById('status');
+    const logEl = document.getElementById('log');
+    const wsUrlInput = document.getElementById('wsUrl');
+    const connectBtn = document.getElementById('connectBtn');
+    const disconnectBtn = document.getElementById('disconnectBtn');
+
+    // Varsayılan: backend docker-compose ile 8080'e publish edilmiş olsun
+    const defaultWsUrl =
+      window.location.protocol === 'https:'
+        ? 'wss://localhost:8080'
+        : 'ws://localhost:8080';
+
+    wsUrlInput.value = defaultWsUrl;
+
+    let socket = null;
+
+    function log(message, type = 'system') {
+      const line = document.createElement('div');
+      line.className = `log-line ${type}`;
+      line.textContent = message;
+      logEl.appendChild(line);
+      logEl.scrollTop = logEl.scrollHeight;
+    }
+
+    function setStatus(text) {
+      statusEl.textContent = 'Durum: ' + text;
+    }
+
+    function connect() {
+      const url = wsUrlInput.value.trim();
+      if (!url) return;
+
+      if (socket && socket.readyState === WebSocket.OPEN) {
+        log('Zaten bağlı.', 'system');
+        return;
+      }
+
+      log(`Bağlanılıyor: ${url}`, 'system');
+      setStatus('Connecting...');
+
+      socket = new WebSocket(url);
+
+      socket.onopen = () => {
+        setStatus('Connected');
+        log('WebSocket bağlantısı açıldı.', 'system');
+        connectBtn.disabled = true;
+        disconnectBtn.disabled = false;
+
+        // Ping örneği
+        const pingMsg = JSON.stringify({ type: 'ping', ts: new Date().toISOString() });
+        socket.send(pingMsg);
+        log('Ping gönderildi: ' + pingMsg, 'system');
+      };
+
+      socket.onmessage = (event) => {
+        let parsed;
+        try {
+          parsed = JSON.parse(event.data);
+        } catch {
+          log('Raw message: ' + event.data, 'packet');
+          return;
+        }
+
+        if (parsed.type === 'initial_snapshot') {
+          log('Initial snapshot alındı:', 'packet');
+          log(JSON.stringify(parsed, null, 2), 'packet');
+        } else if (parsed.type === 'packet') {
+          log('Packet alındı (channels: ' + parsed.changedChannels.length + '):', 'packet');
+          log(JSON.stringify(parsed, null, 2), 'packet');
+        } else if (parsed.type === 'pong') {
+          log('Pong alındı: ' + JSON.stringify(parsed), 'system');
+        } else {
+          log('Bilinmeyen mesaj tipi: ' + JSON.stringify(parsed), 'packet');
+        }
+      };
+
+      socket.onerror = (err) => {
+        log('WebSocket error: ' + err.message, 'error');
+        setStatus('Error');
+      };
+
+      socket.onclose = (event) => {
+        log('WebSocket connection closed (code: ' + event.code + ')', 'system');
+        setStatus('Disconnected');
+        connectBtn.disabled = false;
+        disconnectBtn.disabled = true;
+      };
+    }
+
+    function disconnect() {
+      if (socket) {
+        log('Disconnect çağrıldı.', 'system');
+        socket.close();
+      }
+    }
+
+    connectBtn.addEventListener('click', connect);
+    disconnectBtn.addEventListener('click', disconnect);
+  </script>
+</body>
+</html>
