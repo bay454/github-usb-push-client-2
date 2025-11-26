@@ -1,0 +1,49 @@
+trigger:
+  branches:
+    include:
+      - main   # ihtiyacına göre değiştir
+
+pool:
+  vmImage: 'ubuntu-latest'
+
+variables:
+  # ACR
+  ACR_LOGIN_SERVER: 'signalclient.azurecr.io'      # <--- değiştir
+  IMAGE_REPOSITORY: 'sensors-image-repo'
+  IMAGE_TAG: '$(Build.BuildId)'
+
+  # Azure Web App
+  WEBAPP_NAME: 'signal-proxy-webapp'               # <--- değiştir
+
+stages:
+- stage: BuildAndPushImage
+  displayName: Build and Push Docker Image
+  jobs:
+  - job: BuildAndPush
+    displayName: Build and Push to ACR
+    steps:
+    - checkout: self
+
+    - task: Docker@2
+      displayName: Build and Push image to ACR
+      inputs:
+        containerRegistry: 'acr-connection'      # Docker Registry service connection name ss_707
+        repository: '$(IMAGE_REPOSITORY)'
+        command: 'buildAndPush'
+        Dockerfile: 'Dockerfile.web'
+        tags: |
+          $(IMAGE_TAG)
+
+- stage: DeployToWebApp
+  displayName: Deploy to Azure Web App for Containers
+  dependsOn: BuildAndPushImage
+  jobs:
+  - job: Deploy
+    displayName: Deploy container image
+    steps:
+    - task: AzureWebAppContainer@1
+      displayName: Deploy to Web App
+      inputs:
+        azureSubscription: 'azure-subscription-connection'   # ARM service connection name
+        appName: '$(WEBAPP_NAME)'
+        containers: '$(ACR_LOGIN_SERVER)/$(IMAGE_REPOSITORY):$(IMAGE_TAG)'
